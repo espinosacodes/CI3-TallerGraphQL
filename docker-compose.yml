@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: taller_graphql
+    ports:
+      - '5433:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d taller_graphql']
+      interval: 5s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      NODE_ENV: production
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: taller_graphql
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      JWT_SECRET: docker_compose_only_secret_change_me
+      JWT_EXPIRES_IN: 2h
+      SUPERADMIN_EMAIL: admin@taller.com
+      SUPERADMIN_PASSWORD: Admin1234
+    ports:
+      - '3000:3000'
+    profiles: ['full']
+
+volumes:
+  pgdata:

@@ -1,0 +1,1774 @@
+{
+  "info": {
+    "name": "CI3 Taller GraphQL",
+    "description": "Walkthrough of every feature. Run the whole collection in order (Collection Runner): it logs in as superadmin, registers two users and exercises users, projects, tasks, comments, reactions, validation and authorization errors, then cleans up. Change `baseUrl` to target the cloud deployment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.collectionVariables.get('runId')) pm.collectionVariables.set('runId', Date.now());"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/graphql"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@taller.com"
+    },
+    {
+      "key": "adminPassword",
+      "value": "Admin1234"
+    },
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "aliceToken",
+      "value": ""
+    },
+    {
+      "key": "aliceId",
+      "value": ""
+    },
+    {
+      "key": "bobToken",
+      "value": ""
+    },
+    {
+      "key": "bobId",
+      "value": ""
+    },
+    {
+      "key": "tempUserId",
+      "value": ""
+    },
+    {
+      "key": "projectId",
+      "value": ""
+    },
+    {
+      "key": "bobProjectId",
+      "value": ""
+    },
+    {
+      "key": "taskId",
+      "value": ""
+    },
+    {
+      "key": "commentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "Login superadmin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);",
+                  "if (json.data) pm.collectionVariables.set('adminToken', json.data.login.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Logs in with the superadmin created on startup.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation Login($input: LoginInput!) {\n  login(input: $input) {\n    ...AuthFields\n  }\n}\n\nfragment AuthFields on AuthResponse {\n  token\n  user {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"input\": {\n    \"email\": \"{{adminEmail}}\",\n    \"password\": \"{{adminPassword}}\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Signup Alice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);",
+                  "if (json.data) pm.collectionVariables.set('aliceToken', json.data.signup.token);",
+                  "if (json.data) pm.collectionVariables.set('aliceId', json.data.signup.user.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Public registration. New users always get the `user` role.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation Signup($input: SignupInput!) {\n  signup(input: $input) {\n    ...AuthFields\n  }\n}\n\nfragment AuthFields on AuthResponse {\n  token\n  user {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"input\": {\n    \"email\": \"alice.{{runId}}@demo.com\",\n    \"password\": \"Secret123\",\n    \"fullName\": \"Alice Doe\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Signup Bob",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);",
+                  "if (json.data) pm.collectionVariables.set('bobToken', json.data.signup.token);",
+                  "if (json.data) pm.collectionVariables.set('bobId', json.data.signup.user.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Second regular user, used to show ownership rules.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation Signup($input: SignupInput!) {\n  signup(input: $input) {\n    ...AuthFields\n  }\n}\n\nfragment AuthFields on AuthResponse {\n  token\n  user {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"input\": {\n    \"email\": \"bob.{{runId}}@demo.com\",\n    \"password\": \"Secret123\",\n    \"fullName\": \"Bob Roe\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Signup with invalid input",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('fails with BAD_USER_INPUT', () => pm.expect(json.errors[0].extensions.code).to.eql('BAD_USER_INPUT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Shows validation errors: BAD_USER_INPUT with every message in `extensions.details`.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation Signup($input: SignupInput!) {\n  signup(input: $input) {\n    ...AuthFields\n  }\n}\n\nfragment AuthFields on AuthResponse {\n  token\n  user {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"input\": {\n    \"email\": \"not-an-email\",\n    \"password\": \"short\",\n    \"fullName\": \"A\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login with wrong password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('fails with UNAUTHENTICATED', () => pm.expect(json.errors[0].extensions.code).to.eql('UNAUTHENTICATED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "UNAUTHENTICATED, same message whether the email exists or not.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation Login($input: LoginInput!) {\n  login(input: $input) {\n    ...AuthFields\n  }\n}\n\nfragment AuthFields on AuthResponse {\n  token\n  user {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"input\": {\n    \"email\": \"alice.{{runId}}@demo.com\",\n    \"password\": \"Wrong1234\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Me",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Current user and their projects.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query Me {\n  me {\n    ...UserFields\n    projects {\n      id\n      name\n      status\n    }\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Revalidate token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Returns a fresh JWT.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query RevalidateToken {\n  revalidateToken {\n    ...AuthFields\n  }\n}\n\nfragment AuthFields on AuthResponse {\n  token\n  user {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Users without token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('fails with UNAUTHENTICATED', () => pm.expect(json.errors[0].extensions.code).to.eql('UNAUTHENTICATED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Every operation except signup/login requires a JWT.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query Users($limit: Int, $offset: Int) {\n  users(limit: $limit, offset: $offset) {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Users",
+      "item": [
+        {
+          "name": "List users (regular user)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Any authenticated user can list users.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query Users($limit: Int, $offset: Int) {\n  users(limit: $limit, offset: $offset) {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"limit\": 20,\n  \"offset\": 0\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Any authenticated user can read a user.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query User($id: ID!) {\n  user(id: $id) {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"id\": \"{{bobId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create user (regular user, forbidden)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('fails with FORBIDDEN', () => pm.expect(json.errors[0].extensions.code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Only a superadmin can create users.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation CreateUser($input: CreateUserInput!) {\n  createUser(input: $input) {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"input\": {\n    \"email\": \"temp.{{runId}}@demo.com\",\n    \"password\": \"Secret123\",\n    \"fullName\": \"Temp\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create user (superadmin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);",
+                  "if (json.data) pm.collectionVariables.set('tempUserId', json.data.createUser.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Superadmin can create users with any role.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation CreateUser($input: CreateUserInput!) {\n  createUser(input: $input) {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"input\": {\n    \"email\": \"temp.{{runId}}@demo.com\",\n    \"password\": \"Secret123\",\n    \"fullName\": \"Temp User\",\n    \"role\": \"user\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update user (superadmin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Change name, role, password or deactivate.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation UpdateUser($id: ID!, $input: UpdateUserInput!) {\n  updateUser(id: $id, input: $input) {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"id\": \"{{tempUserId}}\",\n  \"input\": {\n    \"fullName\": \"Temp Renamed\",\n    \"role\": \"superadmin\",\n    \"isActive\": false\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete user (regular user, forbidden)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('fails with FORBIDDEN', () => pm.expect(json.errors[0].extensions.code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Only a superadmin can delete users.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation RemoveUser($id: ID!) {\n  removeUser(id: $id) {\n    ...DeleteFields\n  }\n}\n\nfragment DeleteFields on DeleteResult {\n  id\n  deleted\n}",
+                "variables": "{\n  \"id\": \"{{tempUserId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete user (superadmin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Deletes the user and, by cascade, their projects.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation RemoveUser($id: ID!) {\n  removeUser(id: $id) {\n    ...DeleteFields\n  }\n}\n\nfragment DeleteFields on DeleteResult {\n  id\n  deleted\n}",
+                "variables": "{\n  \"id\": \"{{tempUserId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Projects",
+      "item": [
+        {
+          "name": "Create project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);",
+                  "if (json.data) pm.collectionVariables.set('projectId', json.data.createProject.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "The caller becomes the owner.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation CreateProject($input: CreateProjectInput!, $ownerId: ID) {\n  createProject(input: $input, ownerId: $ownerId) {\n    ...ProjectFields\n  }\n}\n\nfragment ProjectFields on Project {\n  id\n  name\n  description\n  status\n  startDate\n  endDate\n  createdAt\n  updatedAt\n  owner {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"input\": {\n    \"name\": \"Thesis\",\n    \"description\": \"Final degree project\",\n    \"startDate\": \"2026-08-01\",\n    \"endDate\": \"2026-12-01\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create project with invalid dates",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('fails with BAD_USER_INPUT', () => pm.expect(json.errors[0].extensions.code).to.eql('BAD_USER_INPUT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "endDate before startDate is rejected.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation CreateProject($input: CreateProjectInput!, $ownerId: ID) {\n  createProject(input: $input, ownerId: $ownerId) {\n    ...ProjectFields\n  }\n}\n\nfragment ProjectFields on Project {\n  id\n  name\n  description\n  status\n  startDate\n  endDate\n  createdAt\n  updatedAt\n  owner {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"input\": {\n    \"name\": \"Bad dates\",\n    \"startDate\": \"2026-12-01\",\n    \"endDate\": \"2026-01-01\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List my projects",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Regular users only see their own projects. Supports status, search and pagination.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query Projects($status: ProjectStatus, $search: String, $ownerId: ID, $limit: Int, $offset: Int) {\n  projects(\n    status: $status\n    search: $search\n    ownerId: $ownerId\n    limit: $limit\n    offset: $offset\n  ) {\n    ...ProjectFields\n    taskCount\n  }\n}\n\nfragment ProjectFields on Project {\n  id\n  name\n  description\n  status\n  startDate\n  endDate\n  createdAt\n  updatedAt\n  owner {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"search\": \"thes\",\n  \"limit\": 10,\n  \"offset\": 0\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List all projects (superadmin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Superadmins see every project and may filter by owner.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query Projects($status: ProjectStatus, $search: String, $ownerId: ID, $limit: Int, $offset: Int) {\n  projects(\n    status: $status\n    search: $search\n    ownerId: $ownerId\n    limit: $limit\n    offset: $offset\n  ) {\n    ...ProjectFields\n    taskCount\n  }\n}\n\nfragment ProjectFields on Project {\n  id\n  name\n  description\n  status\n  startDate\n  endDate\n  createdAt\n  updatedAt\n  owner {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"ownerId\": \"{{aliceId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Read someone else's project (forbidden)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('fails with FORBIDDEN', () => pm.expect(json.errors[0].extensions.code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Bob cannot read Alice's project.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query ProjectDetail($id: ID!) {\n  project(id: $id) {\n    ...ProjectFields\n    taskCount\n    doneCount: taskCount(status: DONE)\n    tasks {\n      ...TaskFields\n      comments {\n        ...CommentFields\n      }\n    }\n  }\n}\n\nfragment ProjectFields on Project {\n  id\n  name\n  description\n  status\n  startDate\n  endDate\n  createdAt\n  updatedAt\n  owner {\n    ...UserFields\n  }\n}\n\nfragment TaskFields on Task {\n  id\n  title\n  description\n  status\n  priority\n  dueDate\n  assignee {\n    ...UserFields\n  }\n}\n\nfragment CommentFields on Comment {\n  id\n  content\n  createdAt\n  updatedAt\n  author {\n    ...UserFields\n  }\n  reactionSummary {\n    ...ReactionSummaryFields\n  }\n}\n\nfragment ReactionSummaryFields on ReactionSummary {\n  type\n  count\n  reactedByMe\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"id\": \"{{projectId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Owner or superadmin.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation UpdateProject($id: ID!, $input: UpdateProjectInput!) {\n  updateProject(id: $id, input: $input) {\n    ...ProjectFields\n  }\n}\n\nfragment ProjectFields on Project {\n  id\n  name\n  description\n  status\n  startDate\n  endDate\n  createdAt\n  updatedAt\n  owner {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"id\": \"{{projectId}}\",\n  \"input\": {\n    \"status\": \"IN_PROGRESS\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create project for another user (superadmin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);",
+                  "if (json.data) pm.collectionVariables.set('bobProjectId', json.data.createProject.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Superadmins manage projects of any user.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation CreateProject($input: CreateProjectInput!, $ownerId: ID) {\n  createProject(input: $input, ownerId: $ownerId) {\n    ...ProjectFields\n  }\n}\n\nfragment ProjectFields on Project {\n  id\n  name\n  description\n  status\n  startDate\n  endDate\n  createdAt\n  updatedAt\n  owner {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"input\": {\n    \"name\": \"Assigned by admin\"\n  },\n  \"ownerId\": \"{{bobId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Tasks",
+      "item": [
+        {
+          "name": "Create task assigned to Bob",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);",
+                  "if (json.data) pm.collectionVariables.set('taskId', json.data.createTask.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Project owner creates a task linked to the project and assigned to a user.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation CreateTask($input: CreateTaskInput!) {\n  createTask(input: $input) {\n    ...TaskFields\n  }\n}\n\nfragment TaskFields on Task {\n  id\n  title\n  description\n  status\n  priority\n  dueDate\n  assignee {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"input\": {\n    \"projectId\": \"{{projectId}}\",\n    \"title\": \"Write chapter 1\",\n    \"priority\": \"HIGH\",\n    \"dueDate\": \"2026-09-15\",\n    \"assigneeId\": \"{{bobId}}\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create second task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Not assigned, so Bob will not see it.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation CreateTask($input: CreateTaskInput!) {\n  createTask(input: $input) {\n    ...TaskFields\n  }\n}\n\nfragment TaskFields on Task {\n  id\n  title\n  description\n  status\n  priority\n  dueDate\n  assignee {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"input\": {\n    \"projectId\": \"{{projectId}}\",\n    \"title\": \"Review bibliography\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List project tasks",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Filter by status and priority.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query Tasks($projectId: ID!, $status: TaskStatus, $priority: TaskPriority) {\n  tasks(projectId: $projectId, status: $status, priority: $priority) {\n    ...TaskFields\n  }\n}\n\nfragment TaskFields on Task {\n  id\n  title\n  description\n  status\n  priority\n  dueDate\n  assignee {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"projectId\": \"{{projectId}}\",\n  \"priority\": \"HIGH\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "My tasks (assignee)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Tasks assigned to the caller across every project.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query MyTasks($status: TaskStatus) {\n  myTasks(status: $status) {\n    ...TaskFields\n    project {\n      id\n      name\n    }\n  }\n}\n\nfragment TaskFields on Task {\n  id\n  title\n  description\n  status\n  priority\n  dueDate\n  assignee {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update task status (assignee)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "The assignee can change only the status.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation UpdateTask($id: ID!, $input: UpdateTaskInput!) {\n  updateTask(id: $id, input: $input) {\n    ...TaskFields\n  }\n}\n\nfragment TaskFields on Task {\n  id\n  title\n  description\n  status\n  priority\n  dueDate\n  assignee {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"id\": \"{{taskId}}\",\n  \"input\": {\n    \"status\": \"IN_PROGRESS\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Rename task (assignee, forbidden)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('fails with FORBIDDEN', () => pm.expect(json.errors[0].extensions.code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Any other field is reserved to the owner.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation UpdateTask($id: ID!, $input: UpdateTaskInput!) {\n  updateTask(id: $id, input: $input) {\n    ...TaskFields\n  }\n}\n\nfragment TaskFields on Task {\n  id\n  title\n  description\n  status\n  priority\n  dueDate\n  assignee {\n    ...UserFields\n  }\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"id\": \"{{taskId}}\",\n  \"input\": {\n    \"title\": \"Renamed\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Comments & reactions",
+      "item": [
+        {
+          "name": "Create comment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);",
+                  "if (json.data) pm.collectionVariables.set('commentId', json.data.createComment.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Anyone who can see the task can comment.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation CreateComment($input: CreateCommentInput!) {\n  createComment(input: $input) {\n    ...CommentFields\n  }\n}\n\nfragment CommentFields on Comment {\n  id\n  content\n  createdAt\n  updatedAt\n  author {\n    ...UserFields\n  }\n  reactionSummary {\n    ...ReactionSummaryFields\n  }\n}\n\nfragment ReactionSummaryFields on ReactionSummary {\n  type\n  count\n  reactedByMe\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"input\": {\n    \"taskId\": \"{{taskId}}\",\n    \"content\": \"Started the draft\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "React to comment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Toggles a reaction (call again to remove it).",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation ToggleReaction($input: ToggleReactionInput!) {\n  toggleReaction(input: $input) {\n    id\n    reactionSummary {\n      ...ReactionSummaryFields\n    }\n  }\n}\n\nfragment ReactionSummaryFields on ReactionSummary {\n  type\n  count\n  reactedByMe\n}",
+                "variables": "{\n  \"input\": {\n    \"commentId\": \"{{commentId}}\",\n    \"type\": \"LIKE\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List comments",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Comments with author and reaction summary.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query Comments($taskId: ID!, $limit: Int, $offset: Int) {\n  comments(taskId: $taskId, limit: $limit, offset: $offset) {\n    ...CommentFields\n  }\n}\n\nfragment CommentFields on Comment {\n  id\n  content\n  createdAt\n  updatedAt\n  author {\n    ...UserFields\n  }\n  reactionSummary {\n    ...ReactionSummaryFields\n  }\n}\n\nfragment ReactionSummaryFields on ReactionSummary {\n  type\n  count\n  reactedByMe\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"taskId\": \"{{taskId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Edit someone else's comment (forbidden)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('fails with FORBIDDEN', () => pm.expect(json.errors[0].extensions.code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Only the author edits a comment.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation UpdateComment($id: ID!, $input: UpdateCommentInput!) {\n  updateComment(id: $id, input: $input) {\n    ...CommentFields\n  }\n}\n\nfragment CommentFields on Comment {\n  id\n  content\n  createdAt\n  updatedAt\n  author {\n    ...UserFields\n  }\n  reactionSummary {\n    ...ReactionSummaryFields\n  }\n}\n\nfragment ReactionSummaryFields on ReactionSummary {\n  type\n  count\n  reactedByMe\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"id\": \"{{commentId}}\",\n  \"input\": {\n    \"content\": \"Edited\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Edit own comment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Author edits the comment.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation UpdateComment($id: ID!, $input: UpdateCommentInput!) {\n  updateComment(id: $id, input: $input) {\n    ...CommentFields\n  }\n}\n\nfragment CommentFields on Comment {\n  id\n  content\n  createdAt\n  updatedAt\n  author {\n    ...UserFields\n  }\n  reactionSummary {\n    ...ReactionSummaryFields\n  }\n}\n\nfragment ReactionSummaryFields on ReactionSummary {\n  type\n  count\n  reactedByMe\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"id\": \"{{commentId}}\",\n  \"input\": {\n    \"content\": \"Draft finished\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Project tree in one request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Project, tasks, assignees, comments and reactions in a single round trip.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query ProjectDetail($id: ID!) {\n  project(id: $id) {\n    ...ProjectFields\n    taskCount\n    doneCount: taskCount(status: DONE)\n    tasks {\n      ...TaskFields\n      comments {\n        ...CommentFields\n      }\n    }\n  }\n}\n\nfragment ProjectFields on Project {\n  id\n  name\n  description\n  status\n  startDate\n  endDate\n  createdAt\n  updatedAt\n  owner {\n    ...UserFields\n  }\n}\n\nfragment TaskFields on Task {\n  id\n  title\n  description\n  status\n  priority\n  dueDate\n  assignee {\n    ...UserFields\n  }\n}\n\nfragment CommentFields on Comment {\n  id\n  content\n  createdAt\n  updatedAt\n  author {\n    ...UserFields\n  }\n  reactionSummary {\n    ...ReactionSummaryFields\n  }\n}\n\nfragment ReactionSummaryFields on ReactionSummary {\n  type\n  count\n  reactedByMe\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"id\": \"{{projectId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Task detail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Task with project and comments.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bobToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query Task($id: ID!) {\n  task(id: $id) {\n    ...TaskFields\n    project {\n      id\n      name\n    }\n    comments {\n      ...CommentFields\n    }\n  }\n}\n\nfragment TaskFields on Task {\n  id\n  title\n  description\n  status\n  priority\n  dueDate\n  assignee {\n    ...UserFields\n  }\n}\n\nfragment CommentFields on Comment {\n  id\n  content\n  createdAt\n  updatedAt\n  author {\n    ...UserFields\n  }\n  reactionSummary {\n    ...ReactionSummaryFields\n  }\n}\n\nfragment ReactionSummaryFields on ReactionSummary {\n  type\n  count\n  reactedByMe\n}\n\nfragment UserFields on User {\n  id\n  email\n  fullName\n  role\n  isActive\n  createdAt\n}",
+                "variables": "{\n  \"id\": \"{{taskId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Cleanup",
+      "item": [
+        {
+          "name": "Delete comment (superadmin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Author or superadmin.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation RemoveComment($id: ID!) {\n  removeComment(id: $id) {\n    ...DeleteFields\n  }\n}\n\nfragment DeleteFields on DeleteResult {\n  id\n  deleted\n}",
+                "variables": "{\n  \"id\": \"{{commentId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Owner or superadmin.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation RemoveTask($id: ID!) {\n  removeTask(id: $id) {\n    ...DeleteFields\n  }\n}\n\nfragment DeleteFields on DeleteResult {\n  id\n  deleted\n}",
+                "variables": "{\n  \"id\": \"{{taskId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Removes remaining tasks and comments by cascade.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aliceToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation RemoveProject($id: ID!) {\n  removeProject(id: $id) {\n    ...DeleteFields\n  }\n}\n\nfragment DeleteFields on DeleteResult {\n  id\n  deleted\n}",
+                "variables": "{\n  \"id\": \"{{projectId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Alice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Superadmin removes the demo users.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation RemoveUser($id: ID!) {\n  removeUser(id: $id) {\n    ...DeleteFields\n  }\n}\n\nfragment DeleteFields on DeleteResult {\n  id\n  deleted\n}",
+                "variables": "{\n  \"id\": \"{{aliceId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Bob",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('no GraphQL errors', () => pm.expect(json.errors).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Also deletes the project the admin created for Bob.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation RemoveUser($id: ID!) {\n  removeUser(id: $id) {\n    ...DeleteFields\n  }\n}\n\nfragment DeleteFields on DeleteResult {\n  id\n  deleted\n}",
+                "variables": "{\n  \"id\": \"{{bobId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

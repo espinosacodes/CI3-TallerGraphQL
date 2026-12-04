@@ -1,0 +1,364 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+"""Returned by signup, login and revalidateToken"""
+type AuthResponse {
+  """JWT to send as `Authorization: Bearer <token>`"""
+  token: String!
+  user: User!
+}
+
+type Comment {
+  author: User!
+  content: String!
+  createdAt: DateTime!
+  id: ID!
+
+  """Reaction counts grouped by type"""
+  reactionSummary: [ReactionSummary!]!
+
+  """Every individual reaction with its user"""
+  reactions: [Reaction!]!
+  task: Task!
+  updatedAt: DateTime!
+}
+
+input CreateCommentInput {
+  content: String!
+  taskId: ID!
+}
+
+input CreateProjectInput {
+  description: String
+
+  """ISO date (YYYY-MM-DD). Cannot be before startDate."""
+  endDate: String
+  name: String!
+
+  """ISO date (YYYY-MM-DD)"""
+  startDate: String
+  status: ProjectStatus
+}
+
+input CreateTaskInput {
+  """User the task is assigned to"""
+  assigneeId: ID
+  description: String
+
+  """ISO date (YYYY-MM-DD)"""
+  dueDate: String
+  priority: TaskPriority
+
+  """Project the task belongs to"""
+  projectId: ID!
+  status: TaskStatus
+  title: String!
+}
+
+input CreateUserInput {
+  email: String!
+  fullName: String!
+  password: String!
+  role: ValidRoles = user
+}
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+type DeleteResult {
+  deleted: Boolean!
+
+  """Id of the removed resource"""
+  id: ID!
+}
+
+input LoginInput {
+  email: String!
+  password: String!
+}
+
+type Mutation {
+  createComment(input: CreateCommentInput!): Comment!
+  createProject(
+    input: CreateProjectInput!
+
+    """Superadmin only: create the project for another user"""
+    ownerId: ID
+  ): Project!
+
+  """Project owner or superadmin"""
+  createTask(input: CreateTaskInput!): Task!
+
+  """Superadmin only"""
+  createUser(input: CreateUserInput!): User!
+
+  """Public. Returns a JWT for valid credentials."""
+  login(input: LoginInput!): AuthResponse!
+
+  """Author or superadmin"""
+  removeComment(id: ID!): DeleteResult!
+
+  """Also deletes the project tasks and their comments"""
+  removeProject(id: ID!): DeleteResult!
+
+  """Project owner or superadmin"""
+  removeTask(id: ID!): DeleteResult!
+
+  """Superadmin only. Also deletes the projects owned by the user."""
+  removeUser(id: ID!): DeleteResult!
+
+  """Public. Creates a regular user and returns a JWT."""
+  signup(input: SignupInput!): AuthResponse!
+
+  """Adds the reaction, or removes it if you already left it"""
+  toggleReaction(input: ToggleReactionInput!): Comment!
+
+  """Author only"""
+  updateComment(id: ID!, input: UpdateCommentInput!): Comment!
+  updateProject(id: ID!, input: UpdateProjectInput!): Project!
+
+  """Project owner or superadmin; the assignee may change only the status"""
+  updateTask(id: ID!, input: UpdateTaskInput!): Task!
+
+  """Superadmin only"""
+  updateUser(id: ID!, input: UpdateUserInput!): User!
+}
+
+type Project {
+  createdAt: DateTime!
+  description: String
+
+  """ISO date (YYYY-MM-DD)"""
+  endDate: String
+  id: ID!
+  name: String!
+  owner: User!
+
+  """ISO date (YYYY-MM-DD)"""
+  startDate: String
+  status: ProjectStatus!
+
+  """Number of visible tasks, optionally by status"""
+  taskCount(status: TaskStatus): Int!
+  tasks(
+    """Page size (1 to 100)"""
+    limit: Int! = 20
+
+    """Items to skip"""
+    offset: Int! = 0
+    priority: TaskPriority
+    status: TaskStatus
+  ): [Task!]!
+  updatedAt: DateTime!
+}
+
+enum ProjectStatus {
+  ARCHIVED
+  COMPLETED
+  IN_PROGRESS
+  PLANNED
+}
+
+type Query {
+  comment(id: ID!): Comment!
+
+  """Comments of a task you can see"""
+  comments(
+    """Page size (1 to 100)"""
+    limit: Int! = 20
+
+    """Items to skip"""
+    offset: Int! = 0
+    taskId: ID!
+  ): [Comment!]!
+
+  """The user that owns the token"""
+  me: User!
+
+  """Tasks assigned to the current user"""
+  myTasks(
+    """Page size (1 to 100)"""
+    limit: Int! = 20
+
+    """Items to skip"""
+    offset: Int! = 0
+    priority: TaskPriority
+    status: TaskStatus
+  ): [Task!]!
+  project(id: ID!): Project!
+
+  """Own projects, or every project for a superadmin"""
+  projects(
+    """Page size (1 to 100)"""
+    limit: Int! = 20
+
+    """Items to skip"""
+    offset: Int! = 0
+
+    """Superadmin only: filter by owner. Ignored for regular users."""
+    ownerId: ID
+
+    """Case-insensitive match on the name"""
+    search: String
+    status: ProjectStatus
+  ): [Project!]!
+
+  """Returns a new token for the current user"""
+  revalidateToken: AuthResponse!
+  task(id: ID!): Task!
+
+  """Tasks of a project you own (any project for a superadmin)"""
+  tasks(
+    """Page size (1 to 100)"""
+    limit: Int! = 20
+
+    """Items to skip"""
+    offset: Int! = 0
+    priority: TaskPriority
+    projectId: ID!
+    status: TaskStatus
+  ): [Task!]!
+
+  """Any authenticated user can read a user"""
+  user(id: ID!): User!
+
+  """Any authenticated user can list users"""
+  users(
+    """Page size (1 to 100)"""
+    limit: Int! = 20
+
+    """Items to skip"""
+    offset: Int! = 0
+  ): [User!]!
+}
+
+type Reaction {
+  createdAt: DateTime!
+  id: ID!
+  type: ReactionType!
+  user: User!
+}
+
+type ReactionSummary {
+  count: Int!
+
+  """Whether the current user left this reaction"""
+  reactedByMe: Boolean!
+  type: ReactionType!
+}
+
+enum ReactionType {
+  LAUGH
+  LIKE
+  LOVE
+  SAD
+  WOW
+}
+
+input SignupInput {
+  email: String!
+  fullName: String!
+  password: String!
+}
+
+type Task {
+  assignee: User
+  comments(
+    """Page size (1 to 100)"""
+    limit: Int! = 20
+
+    """Items to skip"""
+    offset: Int! = 0
+  ): [Comment!]!
+  createdAt: DateTime!
+  description: String
+
+  """ISO date (YYYY-MM-DD)"""
+  dueDate: String
+  id: ID!
+  priority: TaskPriority!
+  project: Project!
+  status: TaskStatus!
+  title: String!
+  updatedAt: DateTime!
+}
+
+enum TaskPriority {
+  HIGH
+  LOW
+  MEDIUM
+}
+
+enum TaskStatus {
+  DONE
+  IN_PROGRESS
+  TODO
+}
+
+input ToggleReactionInput {
+  commentId: ID!
+  type: ReactionType!
+}
+
+input UpdateCommentInput {
+  content: String!
+}
+
+input UpdateProjectInput {
+  description: String
+
+  """ISO date (YYYY-MM-DD). Cannot be before startDate."""
+  endDate: String
+  name: String
+
+  """ISO date (YYYY-MM-DD)"""
+  startDate: String
+  status: ProjectStatus
+}
+
+input UpdateTaskInput {
+  """Send null to unassign the task"""
+  assigneeId: ID
+  description: String
+
+  """ISO date (YYYY-MM-DD)"""
+  dueDate: String
+  priority: TaskPriority
+  status: TaskStatus
+  title: String
+}
+
+input UpdateUserInput {
+  email: String
+  fullName: String
+
+  """Inactive users cannot log in"""
+  isActive: Boolean
+  password: String
+  role: ValidRoles = user
+}
+
+"""A registered user. The password is never exposed."""
+type User {
+  createdAt: DateTime!
+  email: String!
+  fullName: String!
+  id: ID!
+  isActive: Boolean!
+
+  """Visible to the owner and to superadmins"""
+  projects: [Project!]!
+  role: ValidRoles!
+  updatedAt: DateTime!
+}
+
+"""
+superadmin manages users and every project; user manages only their own data
+"""
+enum ValidRoles {
+  superadmin
+  user
+}
