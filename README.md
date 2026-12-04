@@ -7,7 +7,7 @@ Everything goes through a single endpoint, `POST /graphql`. The only other route
 | | |
 |---|---|
 | GraphQL endpoint (local) | http://localhost:3000/graphql (opening it in a browser shows Apollo Sandbox) |
-| GraphQL endpoint (cloud) | _pending deployment, see [Deployment](#deployment)_ |
+| GraphQL endpoint (cloud) | https://ci3-taller-graphql.santiagoespinosagiraldo1.workers.dev/graphql (Apollo Sandbox in a browser; health at `/health`) |
 | Schema (SDL) | [`schema.gql`](schema.gql) |
 | Every operation, with fragments | [`docs/operations.graphql`](docs/operations.graphql) |
 | Postman collection (40 requests with assertions) | [`docs/postman_collection.json`](docs/postman_collection.json) |
@@ -325,7 +325,7 @@ The services throw regular Nest exceptions (`NotFoundException`, `ForbiddenExcep
 
 Three ways, from quickest to most visual:
 
-1. **Postman** (the requested review file): import [`docs/postman_collection.json`](docs/postman_collection.json) and run the whole collection with the Collection Runner. The 40 requests are ordered and grouped (Auth, Users, Projects, Tasks, Comments, Cleanup); each one stores tokens and ids for the next and asserts either success or the expected error code. Change the `baseUrl` collection variable to target the cloud deployment. From the terminal: `npm run test:postman`.
+1. **Postman** (the requested review file): import [`docs/postman_collection.json`](docs/postman_collection.json) and run the whole collection with the Collection Runner. The 40 requests are ordered and grouped (Auth, Users, Projects, Tasks, Comments, Cleanup); each one stores tokens and ids for the next and asserts either success or the expected error code. Change the `baseUrl` and `adminPassword` collection variables to target the cloud deployment. From the terminal: `npm run test:postman`.
 2. **e2e suite**: `npm run test:e2e` runs 30 checks covering every rule in this README. It talks HTTP to a running server, so `API_URL=https://<host>/graphql npm run test:e2e` verifies the deployment too.
 3. **Apollo Sandbox**: open http://localhost:3000/graphql, paste [`docs/operations.graphql`](docs/operations.graphql) and set the `Authorization` header.
 
@@ -371,6 +371,7 @@ test/
   app.e2e-spec.ts                end-to-end suite (node:test)
 scripts/generate-docs.ts         builds docs/operations.graphql and the Postman collection
 docs/                            operations.graphql, postman_collection.json
+deploy/cloudflare/               Worker + Durable Object that runs the Docker image on Cloudflare
 schema.gql                       generated SDL
 ```
 
@@ -378,9 +379,34 @@ Field resolvers that cross modules live in the dependent module (`Project.tasks`
 
 ## Deployment
 
-The repo ships a production [`Dockerfile`](Dockerfile) (multi-stage, runs as the `node` user) and reads the database from `DATABASE_URL`, so it runs on any container host with a managed Postgres. Required variables in the cloud: `DATABASE_URL`, `DB_SSL=true` (if the provider requires TLS), `JWT_SECRET`, `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `NODE_ENV=production`. Health check path: `/health`.
+Live at **https://ci3-taller-graphql.santiagoespinosagiraldo1.workers.dev/graphql** on Cloudflare Containers, with PostgreSQL on Neon.
 
-_Cloud URL: pending._
+The same [`Dockerfile`](Dockerfile) used locally runs as a Cloudflare Container behind a small Worker ([`deploy/cloudflare`](deploy/cloudflare)). The Worker forwards every request to a single named Durable Object, which starts the container, waits for `/health`, and proxies the request. Postgres lives on Neon because containers have no persistent disk. The container sleeps after 15 minutes without traffic, so the first request after that takes a few seconds (the Worker answers `SERVICE_UNAVAILABLE` if it is still booting).
+
+The cloud superadmin is `admin@taller.com`. Its password is a deploy secret and is not stored in the repo; it is shared separately with the reviewer.
+
+Check the deployment with the same tools used locally:
+
+```bash
+API_URL=https://ci3-taller-graphql.santiagoespinosagiraldo1.workers.dev/graphql SUPERADMIN_PASSWORD=<password> npm run test:e2e
+npx -y newman@6 run docs/postman_collection.json \
+  --env-var baseUrl=https://ci3-taller-graphql.santiagoespinosagiraldo1.workers.dev/graphql --env-var adminPassword=<password>
+```
+
+In the Postman app, set the `baseUrl` and `adminPassword` collection variables instead.
+
+Deploy (needs Docker running and `wrangler login` on the account in `deploy/cloudflare/wrangler.jsonc`):
+
+```bash
+cd deploy/cloudflare
+npm install
+npm run deploy
+npx wrangler secret put DATABASE_URL          # Neon connection string
+npx wrangler secret put JWT_SECRET
+npx wrangler secret put SUPERADMIN_PASSWORD
+```
+
+Non-secret settings (`NODE_ENV=production`, `DB_SSL=true`, `JWT_EXPIRES_IN`, `SUPERADMIN_EMAIL`) live in `vars` in `wrangler.jsonc`. The tables and the superadmin are created on the first start.
 
 ## Not implemented and difficulties
 
