@@ -11,6 +11,7 @@ Everything goes through a single endpoint, `POST /graphql`. The only other route
 | Schema (SDL) | [`schema.gql`](schema.gql) |
 | Every operation, with fragments | [`docs/operations.graphql`](docs/operations.graphql) |
 | Postman collection (40 requests with assertions) | [`docs/postman_collection.json`](docs/postman_collection.json) |
+| Postman environment for the cloud API | [`docs/cloud.postman_environment.json`](docs/cloud.postman_environment.json) |
 
 ## Contents
 
@@ -325,7 +326,7 @@ The services throw regular Nest exceptions (`NotFoundException`, `ForbiddenExcep
 
 Three ways, from quickest to most visual:
 
-1. **Postman** (the requested review file): import [`docs/postman_collection.json`](docs/postman_collection.json) and run the whole collection with the Collection Runner. The 40 requests are ordered and grouped (Auth, Users, Projects, Tasks, Comments, Cleanup); each one stores tokens and ids for the next and asserts either success or the expected error code. Change the `baseUrl` and `adminPassword` collection variables to target the cloud deployment. From the terminal: `npm run test:postman`.
+1. **Postman** (the requested review file): import [`docs/postman_collection.json`](docs/postman_collection.json) and run the whole collection with the Collection Runner. The 40 requests are ordered and grouped (Auth, Users, Projects, Tasks, Comments, Cleanup); each one stores tokens and ids for the next and asserts either success or the expected error code. To target the cloud deployment, also import [`docs/cloud.postman_environment.json`](docs/cloud.postman_environment.json) and select it. From the terminal: `npm run test:postman`.
 2. **e2e suite**: `npm run test:e2e` runs 30 checks covering every rule in this README. It talks HTTP to a running server, so `API_URL=https://<host>/graphql npm run test:e2e` verifies the deployment too.
 3. **Apollo Sandbox**: open http://localhost:3000/graphql, paste [`docs/operations.graphql`](docs/operations.graphql) and set the `Authorization` header.
 
@@ -383,17 +384,16 @@ Live at **https://ci3-taller-graphql.santiagoespinosagiraldo1.workers.dev/graphq
 
 The same [`Dockerfile`](Dockerfile) used locally runs as a Cloudflare Container behind a small Worker ([`deploy/cloudflare`](deploy/cloudflare)). The Worker forwards every request to a single named Durable Object, which starts the container, waits for `/health`, and proxies the request. Postgres lives on Neon because containers have no persistent disk. The container sleeps after 15 minutes without traffic, so the first request after that takes a few seconds (the Worker answers `SERVICE_UNAVAILABLE` if it is still booting).
 
-The cloud superadmin is `admin@taller.com`. Its password is a deploy secret and is not stored in the repo; it is shared separately with the reviewer.
+The cloud superadmin is `admin@taller.com` / `GqAR0XdRY5LK5Bz17a`. It is published here on purpose so the workshop can be reviewed; it would be a deploy secret only in a real system. The same values are in [`docs/cloud.postman_environment.json`](docs/cloud.postman_environment.json).
 
 Check the deployment with the same tools used locally:
 
 ```bash
-API_URL=https://ci3-taller-graphql.santiagoespinosagiraldo1.workers.dev/graphql SUPERADMIN_PASSWORD=<password> npm run test:e2e
-npx -y newman@6 run docs/postman_collection.json \
-  --env-var baseUrl=https://ci3-taller-graphql.santiagoespinosagiraldo1.workers.dev/graphql --env-var adminPassword=<password>
+API_URL=https://ci3-taller-graphql.santiagoespinosagiraldo1.workers.dev/graphql SUPERADMIN_PASSWORD=GqAR0XdRY5LK5Bz17a npm run test:e2e
+npx -y newman@6 run docs/postman_collection.json -e docs/cloud.postman_environment.json
 ```
 
-In the Postman app, set the `baseUrl` and `adminPassword` collection variables instead.
+In the Postman app, import both files and select the "CI3 Taller GraphQL (cloud)" environment before running the collection.
 
 Deploy (needs Docker running and `wrangler login` on the account in `deploy/cloudflare/wrangler.jsonc`):
 
